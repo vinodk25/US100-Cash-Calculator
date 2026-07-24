@@ -3,28 +3,697 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>US100 CFD · Command Desk</title>
-<meta name="description" content="Desktop Nasdaq 100 CFD risk & lot sizing command desk">
-<meta name="theme-color" content="#050a1a">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/style.css">
+<title>US100 · Position Size &amp; Risk Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --radius: 10px;
+    --radius-sm: 7px;
+    --font-ui: 'Space Grotesk', sans-serif;
+    --font-num: 'IBM Plex Mono', monospace;
+  }
+
+  /* ---------- THEME: LIGHT (neutral, default) ---------- */
+  [data-theme="light"]{
+    --bg:#f3f4f7; --panel:#ffffff; --panel-2:#fbfbfd; --border:#e2e5eb;
+    --text:#171a20; --muted:#6b7280; --faint:#9aa1ad;
+    --primary:#2451e0; --primary-text:#ffffff; --primary-soft:#e8edfd;
+    --stripe:#2451e0;
+    --profit:#0a8a53; --loss:#d1293d; --warn:#b7791f;
+    --input-bg:#f7f8fa; --input-border:#dcdfe6;
+    --chip-bg:#f0f1f4; --chip-text:#4b5160;
+    --shadow: 0 1px 2px rgba(20,22,30,.04), 0 8px 24px rgba(20,22,30,.05);
+  }
+  /* ---------- THEME: DARK (neutral) ---------- */
+  [data-theme="dark"]{
+    --bg:#0f1115; --panel:#171a21; --panel-2:#1c1f27; --border:#282c36;
+    --text:#e9ebf1; --muted:#9aa0ae; --faint:#666c79;
+    --primary:#5b8dff; --primary-text:#0b1020; --primary-soft:#1c2740;
+    --stripe:#5b8dff;
+    --profit:#37d692; --loss:#ff5d6c; --warn:#e6b34d;
+    --input-bg:#1c1f27; --input-border:#2c313c;
+    --chip-bg:#1e222b; --chip-text:#aeb4c2;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+  /* ---------- THEME: AMERICAN (light navy/red) ---------- */
+  [data-theme="american"]{
+    --bg:#eef0f4; --panel:#ffffff; --panel-2:#fafbfc; --border:#dde1ea;
+    --text:#0f1f3d; --muted:#5b6478; --faint:#9199ab;
+    --primary:#0f1f3d; --primary-text:#ffffff; --primary-soft:#e7eaf2;
+    --stripe:#b91c3c;
+    --profit:#0d7a4a; --loss:#c81e3a; --warn:#a15a12;
+    --input-bg:#f7f8fb; --input-border:#dde1ea;
+    --chip-bg:#eef0f4; --chip-text:#374260;
+    --shadow: 0 1px 2px rgba(15,31,61,.05), 0 8px 24px rgba(15,31,61,.06);
+  }
+  /* ---------- THEME: AMERICAN DARK ---------- */
+  [data-theme="american-dark"]{
+    --bg:#070d1a; --panel:#0e1a30; --panel-2:#0b1526; --border:#1c2c4a;
+    --text:#edf1fa; --muted:#93a0bd; --faint:#5c6a8c;
+    --primary:#e0304f; --primary-text:#ffffff; --primary-soft:#241c2c;
+    --stripe:#e0304f;
+    --profit:#3ddc91; --loss:#ff5470; --warn:#f0b849;
+    --input-bg:#0b1526; --input-border:#1c2c4a;
+    --chip-bg:#101d38; --chip-text:#a8b3cf;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.45);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:var(--font-ui);
+    min-height:100vh; transition:background .2s ease, color .2s ease;
+  }
+  .stripe{height:3px; background:var(--stripe); width:100%;}
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 28px; border-bottom:1px solid var(--border); background:var(--panel);
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{
+    width:30px; height:30px; border-radius:7px; background:var(--primary);
+    color:var(--primary-text); display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-num); font-weight:700; font-size:12px;
+  }
+  .brand-title{font-weight:700; font-size:16px; letter-spacing:.2px;}
+  .brand-sub{font-size:11.5px; color:var(--muted); margin-top:1px;}
+
+  .theme-switch{display:flex; gap:6px; background:var(--chip-bg); padding:4px; border-radius:9px;}
+  .theme-switch button{
+    border:none; background:transparent; color:var(--chip-text); font-family:var(--font-ui);
+    font-size:12px; font-weight:600; padding:7px 11px; border-radius:6px; cursor:pointer;
+    transition:.15s ease;
+  }
+  .theme-switch button.active{background:var(--primary); color:var(--primary-text);}
+
+  main{max-width:1280px; margin:0 auto; padding:24px 28px 60px;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:20px; align-items:start;}
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:20px 22px; margin-bottom:18px; box-shadow:var(--shadow);
+  }
+  .panel-title{
+    display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700;
+    letter-spacing:.6px; text-transform:uppercase; color:var(--text); margin-bottom:16px;
+  }
+  .panel-title .bar{width:3px; height:13px; background:var(--stripe); border-radius:2px;}
+
+  label{display:block; font-size:12px; color:var(--muted); margin-bottom:6px; font-weight:500;}
+  .field{margin-bottom:16px;}
+  .field:last-child{margin-bottom:0;}
+  input[type="number"], input[type="text"]{
+    width:100%; padding:11px 12px; border-radius:var(--radius-sm); border:1px solid var(--input-border);
+    background:var(--input-bg); color:var(--text); font-family:var(--font-num); font-size:14px;
+    outline:none; transition:border-color .15s ease;
+  }
+  input:focus{border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft);}
+  input::placeholder{color:var(--faint); font-family:var(--font-num);}
+
+  .row{display:flex; gap:14px;}
+  .row > div{flex:1;}
+
+  .chip-group{display:flex; gap:8px; flex-wrap:wrap;}
+  .chip{
+    flex:1; min-width:56px; text-align:center; padding:10px 8px; border-radius:var(--radius-sm);
+    background:var(--chip-bg); color:var(--chip-text); border:1px solid transparent; cursor:pointer;
+    font-family:var(--font-num); font-weight:600; font-size:13px; transition:.15s ease; user-select:none;
+  }
+  .chip.active{background:var(--primary); color:var(--primary-text);}
+  .chip:hover:not(.active){border-color:var(--primary);}
+  .chip.wide{flex:1 1 100%;}
+
+  .toggle-row{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
+  .switch{
+    position:relative; width:40px; height:22px; background:var(--chip-bg); border-radius:20px;
+    cursor:pointer; transition:.15s ease; flex-shrink:0;
+  }
+  .switch.on{background:var(--primary);}
+  .switch::after{
+    content:''; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%;
+    background:var(--panel); transition:.15s ease;
+  }
+  .switch.on::after{transform:translateX(18px);}
+
+  .hint{font-size:11px; color:var(--faint); margin-top:6px; line-height:1.5;}
+  .warn-text{font-size:11.5px; color:var(--warn); margin-top:8px; font-weight:600;}
+
+  /* results */
+  .result-hero{
+    background:var(--primary); color:var(--primary-text); border-radius:var(--radius);
+    padding:22px; text-align:center; margin-bottom:18px;
+  }
+  .result-hero .num{font-family:var(--font-num); font-size:38px; font-weight:700; line-height:1;}
+  .result-hero .lbl{font-size:12px; opacity:.85; margin-top:6px; letter-spacing:.4px; text-transform:uppercase;}
+
+  .kv{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border); font-size:13.5px;}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--muted);}
+  .kv .v{font-family:var(--font-num); font-weight:600;}
+  .v.profit{color:var(--profit);}
+  .v.loss{color:var(--loss);}
+
+  table{width:100%; border-collapse:collapse; margin-top:6px;}
+  th{
+    text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted);
+    padding:8px 6px; border-bottom:1px solid var(--border); font-weight:700;
+  }
+  td{padding:9px 6px; font-family:var(--font-num); font-size:13px; border-bottom:1px solid var(--border);}
+  tr:last-child td{border-bottom:none;}
+  td.profit{color:var(--profit); font-weight:600;}
+  .rr-tag{
+    display:inline-block; background:var(--chip-bg); color:var(--chip-text); padding:2px 8px;
+    border-radius:5px; font-size:12px; font-weight:600;
+  }
+
+  .leg{
+    display:grid; grid-template-columns:auto 1fr 1fr auto; gap:10px; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--border);
+  }
+  .leg:last-child{border-bottom:none;}
+  .leg .leg-idx{
+    width:22px; height:22px; border-radius:50%; background:var(--chip-bg); color:var(--chip-text);
+    display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; font-family:var(--font-num);
+  }
+  .leg input{padding:8px 10px; font-size:13px;}
+  .leg .leg-result{font-family:var(--font-num); font-size:12.5px; color:var(--muted); text-align:right;}
+
+  .btn{
+    width:100%; padding:13px; border:none; border-radius:var(--radius-sm); background:var(--stripe);
+    color:#fff; font-family:var(--font-ui); font-weight:700; font-size:13.5px; letter-spacing:.3px;
+    cursor:pointer; transition:.15s ease; text-transform:uppercase;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn.secondary{background:var(--chip-bg); color:var(--text); text-transform:none; font-weight:600; letter-spacing:0;}
+  .btn-row{display:flex; gap:10px; margin-top:16px;}
+  .btn-row .btn{flex:1;}
+
+  .badge{font-size:10.5px; padding:3px 8px; border-radius:5px; font-weight:700; letter-spacing:.3px;}
+  .badge.long{background:var(--profit); color:#fff;}
+  .badge.short{background:var(--loss); color:#fff;}
+
+  footer{max-width:1280px; margin:0 auto; padding:0 28px 40px; color:var(--faint); font-size:11.5px; text-align:center;}
+
+  @media (max-width:980px){
+    .grid{grid-template-columns:1fr;}
+    .topbar{flex-direction:column; align-items:flex-start; gap:12px;}
+  }
+</style>
 </head>
-<body>
-
-<div id="root"></div>
-
-<div id="mobileBlock" class="mobile-block">
-  <div class="mobile-block-inner">
-    <img src="icons/icon-192.png" class="mobile-logo" alt="logo">
-    <h2>Desktop Only</h2>
-    <p>The US100 CFD Command Desk is built for wide screens (1100px+) so every panel is visible at once.<br>Please open this on a desktop or laptop browser.</p>
+<body data-theme="light">
+<div class="stripe"></div>
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">US</div>
+    <div>
+      <div class="brand-title">US100 Position Size &amp; Risk Calculator</div>
+      <div class="brand-sub">Nasdaq 100 Cash CFD · live position sizing</div>
+    </div>
+  </div>
+  <div class="theme-switch" id="themeSwitch">
+    <button data-theme-btn="light" class="active">Light</button>
+    <button data-theme-btn="dark">Dark</button>
+    <button data-theme-btn="american">American</button>
+    <button data-theme-btn="american-dark">American Dark</button>
   </div>
 </div>
 
-<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-<script type="text/babel" src="js/app.js"></script>
+<main>
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="bar"></span>Account &amp; Risk</div>
+        <div class="field">
+          <label for="capital">Account Capital ($)</label>
+          <input type="number" id="capital" value="2000" min="0" step="1">
+        </div>
+        <div class="field">
+          <label>Risk %</label>
+          <div class="chip-group" id="riskChips">
+            <div class="chip active" data-risk="2">2%</div>
+            <div class="chip" data-risk="5">5%</div>
+            <div class="chip" data-risk="10">10%</div>
+            <div class="chip" data-risk="custom">Custom</div>
+          </div>
+        </div>
+        <div class="field" id="customRiskWrap" style="display:none;">
+          <label for="customRisk">Custom Risk %</label>
+          <input type="number" id="customRisk" placeholder="e.g. 1.5" min="0" step="0.1">
+        </div>
+        <div class="warn-text" id="riskWarning" style="display:none;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="bar"></span>Instrument &amp; Direction</div>
+        <div class="field">
+          <label>Contract Size ($ per point, per 1.0 lot)</label>
+          <div class="chip-group">
+            <div class="chip active" data-vpp="1">Standard $1</div>
+            <div class="chip" data-vpp="0.1">Mini $0.1</div>
+            <div class="chip" data-vpp="0.01">Micro $0.01</div>
+            <div class="chip" data-vpp="custom">Custom</div>
+          </div>
+        </div>
+        <div class="field" id="customVppWrap" style="display:none;">
+          <label for="customVpp">Custom $ / point / lot</label>
+          <input type="number" id="customVpp" placeholder="e.g. 5" min="0" step="0.01">
+        </div>
+        <div class="hint">Check your broker's contract specification — $/point per lot varies (US100/NAS100/USTEC cash CFDs are not standardized across brokers).</div>
+        <div class="field" style="margin-top:16px;">
+          <label>Direction</label>
+          <div class="chip-group">
+            <div class="chip active" data-dir="long">LONG</div>
+            <div class="chip" data-dir="short">SHORT</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="bar"></span>Advanced · Partial Close</div>
+        <div class="toggle-row">
+          <label style="margin:0;">Scale out in legs (partial cut)</label>
+          <div class="switch" id="partialToggle"></div>
+        </div>
+        <div id="legsWrap" style="display:none;">
+          <div id="legsList"></div>
+          <div class="hint" id="legsTotalHint"></div>
+        </div>
+        <div class="field" style="margin-top:16px; margin-bottom:0;">
+          <label for="fees">Fees / Commission per round-turn ($ per lot)</label>
+          <input type="number" id="fees" value="0" min="0" step="0.01">
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <div class="panel">
+        <div class="panel-title"><span class="bar"></span>Trade Levels</div>
+        <div class="row">
+          <div class="field">
+            <label for="entry">Entry Price</label>
+            <input type="number" id="entry" placeholder="e.g. 19850.00" step="0.01">
+          </div>
+          <div class="field">
+            <label for="sl">Stop Loss Price</label>
+            <input type="number" id="sl" placeholder="e.g. 19820.00" step="0.01">
+          </div>
+        </div>
+        <div class="field">
+          <label>Target R:R (auto-fills target price)</label>
+          <div class="chip-group">
+            <div class="chip active" data-rr="1">1:1</div>
+            <div class="chip" data-rr="1.5">1:1.5</div>
+            <div class="chip" data-rr="2">1:2</div>
+            <div class="chip" data-rr="3">1:3</div>
+            <div class="chip" data-rr="4">1:4</div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="target">Target Price <span id="rrEditedTag" style="color:var(--faint); text-transform:none; font-weight:400;">(auto)</span></label>
+          <input type="number" id="target" placeholder="auto-filled from R:R" step="0.01">
+        </div>
+        <div id="dirWarning" class="warn-text" style="display:none;"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><span class="bar"></span>Results</div>
+        <div class="result-hero">
+          <div class="num" id="lotSizeOut">0.00</div>
+          <div class="lbl">Lots to Trade <span id="dirBadgeWrap"></span></div>
+        </div>
+        <div class="kv"><div class="k">Risk Amount (target)</div><div class="v" id="riskAmountOut">$0.00</div></div>
+        <div class="kv"><div class="k">Actual Risk (rounded lot)</div><div class="v" id="actualRiskOut">$0.00</div></div>
+        <div class="kv"><div class="k">Stop Distance</div><div class="v" id="stopDistOut">0.00 pts</div></div>
+        <div class="kv"><div class="k">$ / point / lot</div><div class="v" id="vppOut">$0.00</div></div>
+        <div class="kv"><div class="k">Target Price</div><div class="v" id="targetPriceOut">–</div></div>
+        <div class="kv"><div class="k">Target Distance</div><div class="v" id="targetDistOut">0.00 pts</div></div>
+        <div class="kv"><div class="k">Potential Loss</div><div class="v loss" id="potentialLossOut">$0.00</div></div>
+        <div class="kv"><div class="k">Potential Profit</div><div class="v profit" id="potentialProfitOut">$0.00</div></div>
+
+        <div style="margin-top:18px; margin-bottom:10px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--muted);">Multi R:R Snapshot</div>
+        <table>
+          <thead><tr><th>R:R</th><th>Target</th><th>Distance</th><th>Profit</th></tr></thead>
+          <tbody id="snapshotBody"></tbody>
+        </table>
+
+        <div id="legsResultsWrap" style="display:none;">
+          <div style="margin-top:18px; margin-bottom:10px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:var(--muted);">Partial Close Plan</div>
+          <table>
+            <thead><tr><th>Leg</th><th>Lots</th><th>Target</th><th>Profit</th></tr></thead>
+            <tbody id="legsResultsBody"></tbody>
+          </table>
+          <div class="kv"><div class="k">Runner (open)</div><div class="v" id="runnerOut">0.00 lots</div></div>
+          <div class="kv"><div class="k">Total If All Legs Hit</div><div class="v profit" id="legsTotalOut">$0.00</div></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="copyBtn">Copy Trade Plan</button>
+          <button class="btn secondary" id="resetBtn">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>US100 Cash CFD Calculator — for planning purposes only. Not financial advice. Verify contract specs, spread and fees with your broker before trading.</footer>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- state ----------
+  let riskPercent = 2;
+  let vpp = 1; // $ per point per lot
+  let direction = 'long';
+  let selectedRR = 1;
+  let targetManuallyEdited = false;
+  let partialEnabled = false;
+  let legs = [
+    { pct: 50, rr: 1 },
+    { pct: 30, rr: 2 },
+    { pct: 20, rr: 3 }
+  ];
+
+  const RR_LEVELS = [1, 1.5, 2, 3, 4];
+
+  // ---------- theme switch ----------
+  document.querySelectorAll('[data-theme-btn]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.body.setAttribute('data-theme', btn.dataset.themeBtn);
+      document.querySelectorAll('[data-theme-btn]').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  // ---------- risk chips ----------
+  document.querySelectorAll('#riskChips .chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('#riskChips .chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      if(chip.dataset.risk === 'custom'){
+        $('customRiskWrap').style.display = 'block';
+        riskPercent = parseFloat($('customRisk').value) || 0;
+      } else {
+        $('customRiskWrap').style.display = 'none';
+        riskPercent = parseFloat(chip.dataset.risk);
+      }
+      recalc();
+    });
+  });
+  $('customRisk').addEventListener('input', ()=>{
+    riskPercent = parseFloat($('customRisk').value) || 0;
+    recalc();
+  });
+
+  // ---------- contract size chips ----------
+  document.querySelectorAll('[data-vpp]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-vpp]').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      if(chip.dataset.vpp === 'custom'){
+        $('customVppWrap').style.display = 'block';
+        vpp = parseFloat($('customVpp').value) || 0;
+      } else {
+        $('customVppWrap').style.display = 'none';
+        vpp = parseFloat(chip.dataset.vpp);
+      }
+      recalc();
+    });
+  });
+  $('customVpp').addEventListener('input', ()=>{
+    vpp = parseFloat($('customVpp').value) || 0;
+    recalc();
+  });
+
+  // ---------- direction ----------
+  document.querySelectorAll('[data-dir]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-dir]').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      direction = chip.dataset.dir;
+      recalc();
+    });
+  });
+
+  // ---------- RR chips ----------
+  document.querySelectorAll('[data-rr]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-rr]').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedRR = parseFloat(chip.dataset.rr);
+      targetManuallyEdited = false;
+      recalc();
+    });
+  });
+
+  // ---------- entry / sl / target / fees / capital ----------
+  ['entry','sl','fees','capital'].forEach(id=>{
+    $(id).addEventListener('input', recalc);
+  });
+  $('target').addEventListener('input', ()=>{
+    targetManuallyEdited = true;
+    $('rrEditedTag').textContent = '(manual)';
+    recalc();
+  });
+
+  // ---------- partial close toggle ----------
+  $('partialToggle').addEventListener('click', ()=>{
+    partialEnabled = !partialEnabled;
+    $('partialToggle').classList.toggle('on', partialEnabled);
+    $('legsWrap').style.display = partialEnabled ? 'block' : 'none';
+    $('legsResultsWrap').style.display = partialEnabled ? 'block' : 'none';
+    renderLegs();
+    recalc();
+  });
+
+  function renderLegs(){
+    const wrap = $('legsList');
+    wrap.innerHTML = '';
+    legs.forEach((leg, i)=>{
+      const row = document.createElement('div');
+      row.className = 'leg';
+      row.innerHTML = `
+        <div class="leg-idx">${i+1}</div>
+        <div>
+          <label style="margin-bottom:4px;">% of position</label>
+          <input type="number" min="0" max="100" step="1" value="${leg.pct}" data-leg-pct="${i}">
+        </div>
+        <div>
+          <label style="margin-bottom:4px;">R:R target</label>
+          <input type="number" min="0" step="0.1" value="${leg.rr}" data-leg-rr="${i}">
+        </div>
+        <div class="leg-result" data-leg-out="${i}"></div>
+      `;
+      wrap.appendChild(row);
+    });
+    wrap.querySelectorAll('[data-leg-pct]').forEach(inp=>{
+      inp.addEventListener('input', (e)=>{
+        legs[e.target.dataset.legPct].pct = parseFloat(e.target.value) || 0;
+        recalc();
+      });
+    });
+    wrap.querySelectorAll('[data-leg-rr]').forEach(inp=>{
+      inp.addEventListener('input', (e)=>{
+        legs[e.target.dataset.legRr].rr = parseFloat(e.target.value) || 0;
+        recalc();
+      });
+    });
+  }
+  renderLegs();
+
+  // ---------- buttons ----------
+  $('resetBtn').addEventListener('click', ()=>{
+    $('capital').value = 2000;
+    $('entry').value = '';
+    $('sl').value = '';
+    $('target').value = '';
+    $('fees').value = 0;
+    $('customRisk').value = '';
+    $('customVpp').value = '';
+    riskPercent = 2; vpp = 1; direction = 'long'; selectedRR = 1; targetManuallyEdited = false;
+    partialEnabled = false;
+    legs = [{pct:50,rr:1},{pct:30,rr:2},{pct:20,rr:3}];
+    document.querySelectorAll('#riskChips .chip').forEach(c=>c.classList.remove('active'));
+    document.querySelector('#riskChips [data-risk="2"]').classList.add('active');
+    $('customRiskWrap').style.display = 'none';
+    document.querySelectorAll('[data-vpp]').forEach(c=>c.classList.remove('active'));
+    document.querySelector('[data-vpp="1"]').classList.add('active');
+    $('customVppWrap').style.display = 'none';
+    document.querySelectorAll('[data-dir]').forEach(c=>c.classList.remove('active'));
+    document.querySelector('[data-dir="long"]').classList.add('active');
+    document.querySelectorAll('[data-rr]').forEach(c=>c.classList.remove('active'));
+    document.querySelector('[data-rr="1"]').classList.add('active');
+    $('rrEditedTag').textContent = '(auto)';
+    $('partialToggle').classList.remove('on');
+    $('legsWrap').style.display = 'none';
+    $('legsResultsWrap').style.display = 'none';
+    renderLegs();
+    recalc();
+  });
+
+  $('copyBtn').addEventListener('click', ()=>{
+    const text = buildSummary();
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(()=>{
+        $('copyBtn').textContent = 'Copied!';
+        setTimeout(()=>{ $('copyBtn').textContent = 'Copy Trade Plan'; }, 1500);
+      }).catch(()=> fallbackCopy(text));
+    } else {
+      fallbackCopy(text);
+    }
+  });
+  function fallbackCopy(text){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); }catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  function fmt(n){ return isFinite(n) ? n.toFixed(2) : '0.00'; }
+  function fmtMoney(n){ return (isFinite(n) ? n : 0).toLocaleString('en-US', {style:'currency', currency:'USD'}); }
+
+  let last = {};
+
+  function recalc(){
+    const capital = parseFloat($('capital').value) || 0;
+    const entry = parseFloat($('entry').value);
+    const sl = parseFloat($('sl').value);
+    const fees = parseFloat($('fees').value) || 0;
+
+    const riskAmount = capital * (riskPercent/100);
+    const hasLevels = isFinite(entry) && isFinite(sl) && entry !== sl && vpp > 0;
+    const stopDistance = hasLevels ? Math.abs(entry - sl) : 0;
+
+    const rawLot = (hasLevels && stopDistance > 0)
+      ? riskAmount / (stopDistance * vpp + fees)
+      : 0;
+    const lotSize = Math.max(0, Math.round(rawLot * 100) / 100);
+    const actualRisk = lotSize * (stopDistance * vpp + fees);
+
+    // direction sanity warning
+    const dirWarn = $('dirWarning');
+    if(hasLevels){
+      const badLong = direction === 'long' && sl >= entry;
+      const badShort = direction === 'short' && sl <= entry;
+      if(badLong || badShort){
+        dirWarn.style.display = 'block';
+        dirWarn.textContent = direction === 'long'
+          ? 'Stop Loss should be below Entry for a LONG position.'
+          : 'Stop Loss should be above Entry for a SHORT position.';
+      } else {
+        dirWarn.style.display = 'none';
+      }
+    } else {
+      dirWarn.style.display = 'none';
+    }
+
+    // risk % warning
+    const riskWarn = $('riskWarning');
+    if(riskPercent > 5){
+      riskWarn.style.display = 'block';
+      riskWarn.textContent = `${riskPercent}% risk per trade is high — most risk models cap this around 1–2%.`;
+    } else {
+      riskWarn.style.display = 'none';
+    }
+
+    // target price: auto from RR unless manually edited
+    let targetPrice = parseFloat($('target').value);
+    if(!targetManuallyEdited && hasLevels){
+      targetPrice = direction === 'long'
+        ? entry + stopDistance * selectedRR
+        : entry - stopDistance * selectedRR;
+      $('target').value = targetPrice.toFixed(2);
+    }
+    const targetDistance = (hasLevels && isFinite(targetPrice)) ? Math.abs(targetPrice - entry) : 0;
+    const potentialProfit = lotSize > 0 ? (targetDistance * vpp * lotSize - fees * lotSize) : 0;
+
+    // ---- write results ----
+    $('lotSizeOut').textContent = fmt(lotSize);
+    $('dirBadgeWrap').innerHTML = `<span class="badge ${direction}" style="margin-left:6px;">${direction.toUpperCase()}</span>`;
+    $('riskAmountOut').textContent = fmtMoney(riskAmount);
+    $('actualRiskOut').textContent = fmtMoney(actualRisk);
+    $('stopDistOut').textContent = fmt(stopDistance) + ' pts';
+    $('vppOut').textContent = fmtMoney(vpp);
+    $('targetPriceOut').textContent = hasLevels && isFinite(targetPrice) ? targetPrice.toFixed(2) : '–';
+    $('targetDistOut').textContent = fmt(targetDistance) + ' pts';
+    $('potentialLossOut').textContent = fmtMoney(actualRisk);
+    $('potentialProfitOut').textContent = fmtMoney(potentialProfit);
+
+    // ---- multi R:R snapshot ----
+    const snapBody = $('snapshotBody');
+    snapBody.innerHTML = '';
+    RR_LEVELS.forEach(rr=>{
+      const dist = stopDistance * rr;
+      const price = hasLevels ? (direction === 'long' ? entry + dist : entry - dist) : null;
+      const profit = lotSize > 0 ? (dist * vpp * lotSize - fees * lotSize) : 0;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="rr-tag">1:${rr}</span></td>
+        <td>${price !== null ? price.toFixed(2) : '–'}</td>
+        <td>${fmt(dist)} pts</td>
+        <td class="profit">${fmtMoney(profit)}</td>
+      `;
+      snapBody.appendChild(tr);
+    });
+
+    // ---- partial close ----
+    if(partialEnabled){
+      let totalPct = 0, totalProfit = 0;
+      const legsBody = $('legsResultsBody');
+      legsBody.innerHTML = '';
+      legs.forEach((leg, i)=>{
+        totalPct += leg.pct;
+        const legLot = Math.round((lotSize * leg.pct/100) * 100) / 100;
+        const legDist = stopDistance * leg.rr;
+        const legPrice = hasLevels ? (direction === 'long' ? entry + legDist : entry - legDist) : null;
+        const legProfit = legLot > 0 ? (legDist * vpp * legLot - fees * legLot) : 0;
+        totalProfit += legProfit;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${i+1} · ${leg.pct}%</td>
+          <td>${fmt(legLot)}</td>
+          <td>${legPrice !== null ? legPrice.toFixed(2) + ' (1:' + leg.rr + ')' : '–'}</td>
+          <td class="profit">${fmtMoney(legProfit)}</td>
+        `;
+        legsBody.appendChild(tr);
+
+        const out = document.querySelector(`[data-leg-out="${i}"]`);
+        if(out) out.textContent = `${fmt(legLot)} lots`;
+      });
+      const runnerPct = Math.max(0, 100 - totalPct);
+      const runnerLot = Math.round((lotSize * runnerPct/100) * 100) / 100;
+      $('runnerOut').textContent = `${fmt(runnerLot)} lots (${runnerPct}%)`;
+      $('legsTotalOut').textContent = fmtMoney(totalProfit);
+      $('legsTotalHint').textContent = totalPct > 100
+        ? `Warning: legs total ${totalPct}% — exceeds 100% of position.`
+        : `Legs total ${totalPct}% of position · ${runnerPct}% left as runner.`;
+    }
+
+    last = { capital, riskPercent, riskAmount, actualRisk, entry, sl, stopDistance, vpp, direction, targetPrice, targetDistance, lotSize, potentialProfit, selectedRR, fees };
+  }
+
+  function buildSummary(){
+    const l = last;
+    let s = `US100 Cash CFD — Trade Plan\n`;
+    s += `Direction: ${(l.direction||'').toUpperCase()}\n`;
+    s += `Entry: ${isFinite(l.entry) ? l.entry : '-'}   Stop: ${isFinite(l.sl) ? l.sl : '-'}   Target: ${isFinite(l.targetPrice) ? l.targetPrice.toFixed(2) : '-'} (1:${l.selectedRR})\n`;
+    s += `Lot Size: ${fmt(l.lotSize)}   $/pt/lot: ${fmtMoney(l.vpp)}\n`;
+    s += `Risk: ${l.riskPercent}% of ${fmtMoney(l.capital)} → ${fmtMoney(l.actualRisk)}\n`;
+    s += `Stop Distance: ${fmt(l.stopDistance)} pts   Target Distance: ${fmt(l.targetDistance)} pts\n`;
+    s += `Potential Loss: ${fmtMoney(l.actualRisk)}   Potential Profit: ${fmtMoney(l.potentialProfit)}\n`;
+    if(partialEnabled){
+      s += `\nPartial Close Plan:\n`;
+      legs.forEach((leg,i)=>{ s += `  Leg ${i+1}: ${leg.pct}% @ 1:${leg.rr}\n`; });
+    }
+    return s;
+  }
+
+  recalc();
+})();
+</script>
 </body>
 </html>
